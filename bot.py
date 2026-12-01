@@ -7,7 +7,7 @@ from telegram.ext import Application, CommandHandler, ContextTypes
 
 TOKEN = os.environ.get("BOT_TOKEN")
 DB_PATH = "refs.db"
-ADMIN_ID = 123456789  # <--- اینجا آیدی عددی خودت رو بذار
+ADMIN_ID = 6177047553  # <--- اینجا آیدی عددی خودت رو بذار
 
 # ---------- بخش وب‌سرور ----------
 def run_dummy_server():
