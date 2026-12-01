@@ -7,6 +7,7 @@ from telegram.ext import Application, CommandHandler, ContextTypes
 
 TOKEN = os.environ.get("BOT_TOKEN")
 DB_PATH = "refs.db"
+ADMIN_ID = 123456789  # <--- اینجا آیدی عددی خودت رو بذار
 
 # ---------- بخش وب‌سرور ----------
 def run_dummy_server():
@@ -38,12 +39,16 @@ async def start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     con.commit()
     con.close()
     
-    # این بخش رو ساده کردیم که خطای فرمت بندی نده
     await update.message.reply_text(
         f"سلام! 👋\nبه ربات ما خوش آمدید.\nمنبع ورود شما: {ref}"
     )
 
 async def get_link(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    # چک کردن ادمین
+    if update.effective_user.id != ADMIN_ID:
+        await update.message.reply_text("⛔ شما دسترسی به این دستور ندارید.")
+        return
+
     if not ctx.args:
         await update.message.reply_text("لطفاً اسم کانال رو بعد از دستور بنویس.\nمثال: /link channelA")
         return
@@ -57,6 +62,11 @@ async def get_link(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     )
 
 async def stats(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    # چک کردن ادمین
+    if update.effective_user.id != ADMIN_ID:
+        await update.message.reply_text("⛔ شما دسترسی به این دستور ندارید.")
+        return
+
     con = sqlite3.connect(DB_PATH)
     rows = con.execute("SELECT ref, COUNT(*) FROM joins GROUP BY ref ORDER BY COUNT(*) DESC").fetchall()
     con.close()
