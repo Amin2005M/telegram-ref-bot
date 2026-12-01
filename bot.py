@@ -41,9 +41,8 @@ async def start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     con.commit()
     con.close()
     
-    await update.message.reply_text(
-        f"سلام! 👋\nبه ربات ما خوش آمدید.\nمنبع ورود شما: `{ref}`",
-        parse_mode="Markdown"
+        await update.message.reply_text(
+        f"سلام! 👋\nبه ربات ما خوش آمدید.\nمنبع ورود شما: {ref}"
     )
 
 async def get_link(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
