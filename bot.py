@@ -6,7 +6,7 @@ from telegram import Update
 from telegram.ext import Application, CommandHandler, ContextTypes
 
 TOKEN = os.environ.get("BOT_TOKEN")
-DB_PATH = os.environ.get("DB_PATH", "refs.db")
+DB_PATH = "refs.db"
 
 # ---------- بخش وب‌سرور (برای اینکه Render راضی باشه) ----------
 def run_dummy_server():
