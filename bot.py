@@ -29,8 +29,9 @@ def init_db():
     con.execute("""CREATE TABLE IF NOT EXISTS joins(
         user_id INTEGER, ref TEXT, ts TEXT DEFAULT CURRENT_TIMESTAMP,
         PRIMARY KEY(user_id))""")
+    # جدول leaves رو تغییر دادیم تا منبع (ref) رو هم ذخیره کنه
     con.execute("""CREATE TABLE IF NOT EXISTS leaves(
-        user_id INTEGER, ts TEXT DEFAULT CURRENT_TIMESTAMP)""")
+        user_id INTEGER, ref TEXT, ts TEXT DEFAULT CURRENT_TIMESTAMP)""")
     con.commit()
     con.close()
 
@@ -47,14 +48,11 @@ async def start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     uid = update.effective_user.id
     ref = ctx.args[0] if ctx.args else "direct"
     
-    # ذخیره منبع ورود در حافظه موقت کاربر
     ctx.user_data['ref'] = ref
     
-    # بررسی اینکه آیا کاربر از قبل عضو کانال هست یا نه
     try:
         member = await ctx.bot.get_chat_member(chat_id=CHANNEL_ID, user_id=uid)
         if member.status in ['member', 'administrator', 'creator']:
-            # اگر از قبل عضو بود
             con = sqlite3.connect(DB_PATH)
             con.execute("INSERT OR IGNORE INTO joins(user_id, ref) VALUES(?,?)", (uid, ref))
             con.commit()
@@ -62,9 +60,8 @@ async def start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text("سلام! 👋 شما از قبل عضو کانال بودید و ثبت شدید.")
             return
     except Exception:
-        pass # اگر ربات ادمین نباشد یا کانال پیدا نشود، به مرحله بعد می‌رود
+        pass
 
-    # اگر عضو نبود، پیام عضویت اجباری
     await update.message.reply_text(
         f"سلام! 👋\nبرای استفاده از ربات، ابتدا باید در کانال ما عضو شوید.\nمنبع ورود: {ref}",
         reply_markup=get_join_keyboard()
@@ -79,7 +76,6 @@ async def check_join(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     try:
         member = await ctx.bot.get_chat_member(chat_id=CHANNEL_ID, user_id=uid)
         if member.status in ['member', 'administrator', 'creator']:
-            # کاربر عضو شده است
             ref = ctx.user_data.get('ref', 'direct')
             con = sqlite3.connect(DB_PATH)
             con.execute("INSERT OR IGNORE INTO joins(user_id, ref) VALUES(?,?)", (uid, ref))
@@ -88,7 +84,6 @@ async def check_join(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             
             await query.edit_message_text("✅ عضویت شما تایید شد! به ربات خوش آمدید.")
         else:
-            # کاربر هنوز عضو نشده است
             await query.answer("❌ شما هنوز در کانال عضو نشده‌اید!", show_alert=True)
     except Exception as e:
         await query.answer("خطا در بررسی عضویت. لطفاً مطمئن شوید ربات در کانال ادمین است.", show_alert=True)
@@ -96,22 +91,24 @@ async def check_join(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 # ---------- تشخیص خروج از کانال (Leave) ----------
 async def track_chats(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     result = update.chat_member
-    # بررسی اینکه تغییر وضعیت در کانال ما رخ داده باشد
+    
     if result.chat.username == "configconconi" or str(result.chat.id) == str(CHANNEL_ID):
         old_status = result.old_chat_member.status
         new_status = result.new_chat_member.status
         
-        # اگر قبلا عضو بوده و الان نیست (لفت داده)
         if old_status in ['member', 'administrator', 'creator'] and new_status in ['left', 'kicked']:
             user_id = result.new_chat_member.user.id
             
-            # ثبت در دیتابیس
+            # پیدا کردن منبع (ref) کاربر از جدول joins
             con = sqlite3.connect(DB_PATH)
-            con.execute("INSERT INTO leaves(user_id) VALUES(?)", (user_id,))
+            row = con.execute("SELECT ref FROM joins WHERE user_id = ?", (user_id,)).fetchone()
+            user_ref = row[0] if row else "unknown"
+            
+            # ثبت در جدول leaves همراه با منبع
+            con.execute("INSERT INTO leaves(user_id, ref) VALUES(?, ?)", (user_id, user_ref))
             con.commit()
             con.close()
             
-            # ارسال پیام به کاربر که از کانال خارج شده
             try:
                 await ctx.bot.send_message(
                     chat_id=user_id,
@@ -119,9 +116,9 @@ async def track_chats(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
                     reply_markup=get_join_keyboard()
                 )
             except Exception:
-                pass # اگر کاربر ربات را بلاک کرده باشد، پیام ارسال نمی‌شود
+                pass
 
-# ---------- دستورات ادمین (لینک و آمار) ----------
+# ---------- دستورات ادمین ----------
 async def get_link(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     if update.effective_user.id != ADMIN_ID:
         return
@@ -138,17 +135,26 @@ async def stats(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         return
     con = sqlite3.connect(DB_PATH)
     rows = con.execute("SELECT ref, COUNT(*) FROM joins GROUP BY ref ORDER BY COUNT(*) DESC").fetchall()
-    leaves_count = con.execute("SELECT COUNT(*) FROM leaves").fetchone()[0]
+    
+    # گرفتن آمار خروجی‌ها به تفکیک منبع
+    leaves_by_ref = con.execute("SELECT ref, COUNT(*) FROM leaves GROUP BY ref ORDER BY COUNT(*) DESC").fetchall()
     con.close()
     
-    if not rows and leaves_count == 0:
+    if not rows and not leaves_by_ref:
         await update.message.reply_text("آماری وجود ندارد.")
         return
     
-    txt = "📊 آمار عضویت:\n\n"
+    txt = "📊 **آمار عضویت بر اساس لینک تبادل:**\n\n"
     for ref, count in rows:
         txt += f"🔹 {ref}: {count} نفر\n"
-    txt += f"\n🚪 تعداد خروج از کانال: {leaves_count} نفر"
+        
+    txt += "\n🚪 **تعداد خروج از کانال (به تفکیک منبع):**\n\n"
+    if leaves_by_ref:
+        for ref, count in leaves_by_ref:
+            txt += f"❌ {ref}: {count} نفر\n"
+    else:
+        txt += "هنوز کسی از کانال خارج نشده است.\n"
+        
     await update.message.reply_text(txt)
 
 # ---------- اجرای اصلی ----------
