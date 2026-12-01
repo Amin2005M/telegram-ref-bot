@@ -8,7 +8,7 @@ from telegram.ext import Application, CommandHandler, ContextTypes
 TOKEN = os.environ.get("BOT_TOKEN")
 DB_PATH = "refs.db"
 
-# ---------- بخش وب‌سرور (برای اینکه Render راضی باشه) ----------
+# ---------- بخش وب‌سرور ----------
 def run_dummy_server():
     port = int(os.environ.get("PORT", 8080))
     class Handler(BaseHTTPRequestHandler):
@@ -21,8 +21,6 @@ def run_dummy_server():
 
 # ---------- بخش دیتابیس ----------
 def init_db():
-    # ساخت پوشه در صورت نیاز
-    os.makedirs(os.path.dirname(DB_PATH) if os.path.dirname(DB_PATH) else '.', exist_ok=True)
     con = sqlite3.connect(DB_PATH)
     con.execute("""CREATE TABLE IF NOT EXISTS joins(
         user_id INTEGER, ref TEXT, ts TEXT DEFAULT CURRENT_TIMESTAMP,
@@ -36,18 +34,18 @@ async def start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     ref = ctx.args[0] if ctx.args else "direct"
     
     con = sqlite3.connect(DB_PATH)
-    # کاربر رو ثبت می‌کنه (اگر قبلاً اومده باشه، دوباره ثبتش نمی‌کنه)
     con.execute("INSERT OR IGNORE INTO joins(user_id, ref) VALUES(?,?)", (uid, ref))
     con.commit()
     con.close()
     
-        await update.message.reply_text(
+    # این بخش رو ساده کردیم که خطای فرمت بندی نده
+    await update.message.reply_text(
         f"سلام! 👋\nبه ربات ما خوش آمدید.\nمنبع ورود شما: {ref}"
     )
 
 async def get_link(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     if not ctx.args:
-        await update.message.reply_text("لطفاً اسم کانال رو بعد از دستور بنویس.\nمثال: `/link channelA`", parse_mode="Markdown")
+        await update.message.reply_text("لطفاً اسم کانال رو بعد از دستور بنویس.\nمثال: /link channelA")
         return
     
     ref_name = ctx.args[0]
@@ -55,10 +53,7 @@ async def get_link(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     link = f"https://t.me/{bot_username}?start={ref_name}"
     
     await update.message.reply_text(
-        f"✅ لینک اختصاصی شما برای تبادل با **{ref_name}** ساخته شد:\n\n"
-        f"`{link}`\n\n"
-        f"این لینک رو برای تبلیغ در کانال طرف مقابل قرار بده.",
-        parse_mode="Markdown"
+        f"✅ لینک اختصاصی شما برای تبادل با {ref_name} ساخته شد:\n\n{link}\n\nاین لینک رو برای تبلیغ در کانال طرف مقابل قرار بده."
     )
 
 async def stats(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
@@ -70,11 +65,11 @@ async def stats(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("هنوز هیچ عضوی از طریق لینک‌ها ثبت نشده است.")
         return
     
-    txt = "📊 **آمار عضویت بر اساس منابع:**\n\n"
+    txt = "📊 آمار عضویت بر اساس منابع:\n\n"
     for ref, count in rows:
-        txt += f"🔹 `{ref}`: {count} نفر\n"
+        txt += f"🔹 {ref}: {count} نفر\n"
         
-    await update.message.reply_text(txt, parse_mode="Markdown")
+    await update.message.reply_text(txt)
 
 # ---------- اجرای اصلی ----------
 def main():
@@ -83,10 +78,8 @@ def main():
         return
         
     init_db()
-    # اجرای وب‌سرور در پس‌زمینه
     threading.Thread(target=run_dummy_server, daemon=True).start()
 
-    # اجرای ربات
     app = Application.builder().token(TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("link", get_link))
