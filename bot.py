@@ -42,7 +42,7 @@ def init_db():
 def get_join_keyboard():
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("📢 عضویت در کانال", url=CHANNEL_LINK)],
-        [InlineKeyboardButton("✅ عضو شدم، تایید کن", callback_data="check_join")]
+        [InlineKeyboardButton("✅ تایید عضویت", callback_data="check_join")]
     ])
 
 # ---------- ۵. منوی اصلی و خوش‌آمدگویی هوشمند ----------
@@ -65,7 +65,7 @@ async def start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         pass
 
     await update.message.reply_text(
-        f"سلام! 👋\nبرای استفاده از ربات، ابتدا باید در کانال ما عضو شوید.\nمنبع ورود: {ref}",
+        f"سلام! 👋\n ابتدا در کانال ما عضو شوید.\nمنبع ورود: {ref}",
         reply_markup=get_join_keyboard()
     )
 
@@ -82,7 +82,7 @@ async def check_join(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             con.execute("DELETE FROM leaves WHERE user_id = ?", (uid,))
             con.commit()
             con.close()
-            await query.edit_message_text("✅ عضویت شما تایید شد! خوش آمدید.")
+            await query.edit_message_text("✅ عضویت شما تایید شد.")
             await show_main_menu(update, ctx)
         else:
             await query.answer("❌ شما هنوز در کانال عضو نشده‌اید!", show_alert=True)
@@ -95,7 +95,7 @@ async def show_main_menu(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     ref_link = f"https://t.me/{bot_username}?start=user_{update.effective_user.id}"
     
     keyboard = [
-        [InlineKeyboardButton("🛒 فروشگاه کانفیگ", callback_data="shop")],
+        [InlineKeyboardButton("🛒 فروشگاه ", callback_data="shop")],
         [InlineKeyboardButton("🎁 دعوت دوستان (دریافت تخفیف)", url=f"https://t.me/share/url?url={ref_link}&text=به ربات ما بپیوندید!")],
         [InlineKeyboardButton("📞 پشتیبانی", url="https://t.me/YourSupportID")]
     ]
@@ -113,8 +113,8 @@ async def shop_menu(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
     keyboard = [
-        [InlineKeyboardButton("💳 خرید کانفیگ ۱ ماهه - 50,000 تومان", callback_data="buy_1m")],
-        [InlineKeyboardButton("💳 خرید کانفیگ ۲ ماهه - 90,000 تومان", callback_data="buy_2m")],
+        [InlineKeyboardButton("💳  ۱ ماهه ۱۰ گیگ - 50,000 تومان", callback_data="buy_1m")],
+        [InlineKeyboardButton("💳  ۲ ماهه ۱۰ - 90,000 تومان", callback_data="buy_2m")],
         [InlineKeyboardButton("🔙 بازگشت", callback_data="main_menu")]
     ]
     await query.edit_message_text("🛒 لطفاً یکی از پلن‌های زیر را انتخاب کنید:", reply_markup=InlineKeyboardMarkup(keyboard))
