@@ -16,7 +16,11 @@ CHANNEL_LINK = "https://t.me/configconconi"
 CARD_NUMBER = "5859834675074416"
 CARD_NAME = "محمدامین مداح"
 
-# ---------- وب‌سرور (برای Render) ----------
+# --- لینک عکس گربه ---
+# (اگر با کلیک روی Raw لینک جدید گرفتی، اینجا بذار)
+WELCOME_IMAGE_URL = "https://raw.githubusercontent.com/Amin2005M/telegram-ref-bot/main/IMG_20260810_155009_863.jpg"
+
+# ---------- وب‌سرور ----------
 def run_dummy_server():
     port = int(os.environ.get("PORT", 8080))
     class Handler(BaseHTTPRequestHandler):
@@ -27,7 +31,7 @@ def run_dummy_server():
     server = HTTPServer(('0.0.0.0', port), Handler)
     server.serve_forever()
 
-# ---------- دیتابیس Supabase ----------
+# ---------- دیتابیس ----------
 def get_db():
     return psycopg2.connect(DB_URI, sslmode='require')
 
@@ -46,7 +50,6 @@ def init_db():
     cur.close()
     con.close()
 
-# تایمر بیدار نگه داشتن دیتابیس (هر ۴ روز)
 def keep_db_alive():
     while True:
         try:
@@ -58,7 +61,7 @@ def keep_db_alive():
             print("Database pinged to stay awake.")
         except Exception as e:
             print(f"DB Ping error: {e}")
-        threading.Event().wait(4 * 24 * 60 * 60) # 4 روز
+        threading.Event().wait(4 * 24 * 60 * 60)
 
 # ---------- کیبوردها ----------
 def get_join_keyboard():
@@ -78,6 +81,7 @@ async def show_main_menu(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     ]
     if update.effective_user.id == ADMIN_ID:
         keyboard.append([InlineKeyboardButton("👑 پنل مدیریت", callback_data="admin_panel")])
+        
     text = "به ربات ما خوش آمدید! از منوی زیر انتخاب کنید:"
     if update.message:
         await update.message.reply_text(text, reply_markup=InlineKeyboardMarkup(keyboard))
@@ -89,6 +93,7 @@ async def start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     uid = update.effective_user.id
     ref = ctx.args[0] if ctx.args else "direct"
     ctx.user_data['ref'] = ref
+    
     try:
         member = await ctx.bot.get_chat_member(chat_id=CHANNEL_ID, user_id=uid)
         if member.status in ['member', 'administrator', 'creator']:
@@ -99,11 +104,22 @@ async def start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             con.commit()
             cur.close()
             con.close()
+            
+            # --- ارسال عکس بنر ---
+            await update.message.reply_photo(
+                photo=WELCOME_IMAGE_URL,
+                caption="به ربات ما خوش آمدید! 👋\nاز منوی زیر انتخاب کنید:"
+            )
             await show_main_menu(update, ctx)
             return
-    except Exception:
+    except Exception as e:
+        print(f"Error sending welcome image: {e}")
         pass
-    await update.message.reply_text(f"سلام! 👋\nبرای استفاده از ربات، ابتدا باید در کانال ما عضو شوید.\nمنبع ورود: {ref}", reply_markup=get_join_keyboard())
+
+    await update.message.reply_text(
+        f"سلام! 👋\nبرای استفاده از ربات، ابتدا باید در کانال ما عضو شوید.\nمنبع ورود: {ref}",
+        reply_markup=get_join_keyboard()
+    )
 
 async def check_join(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
@@ -120,7 +136,11 @@ async def check_join(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             con.commit()
             cur.close()
             con.close()
+            
             await query.edit_message_text("✅ عضویت شما تایید شد! خوش آمدید.")
+            
+            # ارسال عکس و منو بعد از تایید عضویت
+            await ctx.bot.send_photo(chat_id=uid, photo=WELCOME_IMAGE_URL, caption="به ربات ما خوش آمدید! 👋\nاز منوی زیر انتخاب کنید:")
             await show_main_menu(update, ctx)
         else:
             await query.answer("❌ شما هنوز در کانال عضو نشده‌اید!", show_alert=True)
@@ -210,7 +230,7 @@ async def handle_admin_action(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         user_id = int(data[1])
         await query.edit_message_caption(caption="❌ فیش رد شد.")
 
-# ---------- سایر منوها و دکمه‌ها ----------
+# ---------- سایر منوها ----------
 async def shop_menu(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
