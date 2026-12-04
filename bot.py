@@ -120,7 +120,7 @@ async def check_join(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             con.commit()
             cur.close()
             con.close()
-            await query.edit_message_text" عضویت شما تایید شد.")
+            await query.edit_message_text(" عضویت شما تایید شد.")
             await show_main_menu(update, ctx)
         else:
             await query.answer("❌ببخشیدا ولی کانال عضو نیستی!", show_alert=True)
