@@ -16,6 +16,12 @@ CHANNEL_LINK = "https://t.me/configconconi"
 CARD_NUMBER = "5859834675074416"
 CARD_NAME = "محمدامین مداح"
 
+# --- لینک عکس خوش آمدگویی ---
+WELCOME_IMAGE_URL = "https://raw.githubusercontent.com/Amin2005M/telegram-ref-bot/main/IMG_20260810_155009_863.jpg"
+
+# متغیرهای موقت برای حالت ارسال پیام همگانی (Broadcast)
+BROADCAST_STATE = {} 
+
 # ---------- وب‌سرور (برای Render) ----------
 def run_dummy_server():
     port = int(os.environ.get("PORT", 8080))
@@ -34,8 +40,12 @@ def get_db():
 def init_db():
     con = get_db()
     cur = con.cursor()
+    # اضافه کردن ستون invited_by به جدول joins
     cur.execute("""CREATE TABLE IF NOT EXISTS joins(
-        user_id BIGINT PRIMARY KEY, ref TEXT, ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
+        user_id BIGINT PRIMARY KEY, ref TEXT, invited_by BIGINT, ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
+    # اگر جدول از قبل هست و ستون جدید رو نداره، این خط اضافه‌اش میکنه
+    cur.execute("ALTER TABLE joins ADD COLUMN IF NOT EXISTS invited_by BIGINT")
+    
     cur.execute("""CREATE TABLE IF NOT EXISTS leaves(
         user_id BIGINT PRIMARY KEY, ref TEXT, ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
     cur.execute("""CREATE TABLE IF NOT EXISTS wallets(
@@ -46,7 +56,6 @@ def init_db():
     cur.close()
     con.close()
 
-# تایمر بیدار نگه داشتن دیتابیس (هر ۴ روز)
 def keep_db_alive():
     while True:
         try:
@@ -58,26 +67,29 @@ def keep_db_alive():
             print("Database pinged to stay awake.")
         except Exception as e:
             print(f"DB Ping error: {e}")
-        threading.Event().wait(4 * 24 * 60 * 60) # 4 روز
+        threading.Event().wait(4 * 24 * 60 * 60)
 
 # ---------- کیبوردها ----------
 def get_join_keyboard():
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton("عضویت در کانال", url=CHANNEL_LINK)],
+        [InlineKeyboardButton("📢 عضویت در کانال", url=CHANNEL_LINK)],
         [InlineKeyboardButton("✅ عضو شدم", callback_data="check_join")]
     ])
 
 async def show_main_menu(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     bot_username = (await ctx.bot.get_me()).username
-    ref_link = f"https://t.me/{bot_username}?start=user_{update.effective_user.id}"
+    uid = update.effective_user.id
+    ref_link = f"https://t.me/{bot_username}?start=user_{uid}"
+    
     keyboard = [
-        [InlineKeyboardButton("خرید کانفیگ", callback_data="shop")],
-        [InlineKeyboardButton("کیف پول", callback_data="wallet_menu")],
+        [InlineKeyboardButton("🛒 خرید کانفیگ", callback_data="shop")],
+        [InlineKeyboardButton("💳 کیف پول", callback_data="wallet_menu")],
         [InlineKeyboardButton("🎁 دعوت دوستان", url=f"https://t.me/share/url?url={ref_link}&text=به ربات ما بپیوندید!")],
-        [InlineKeyboardButton("پشتیبانی", url="https://t.me/YourSupportID")]
+        [InlineKeyboardButton("📊 تعداد دعوت‌های من", callback_data="my_invites")]
     ]
-    if update.effective_user.id == ADMIN_ID:
-        keyboard.append([InlineKeyboardButton("پنل مدیریت", callback_data="admin_panel")])
+    if uid == ADMIN_ID:
+        keyboard.append([InlineKeyboardButton("👑 پنل مدیریت", callback_data="admin_panel")])
+        
     text = "خوش اومدی دوست من🙂:"
     if update.message:
         await update.message.reply_text(text, reply_markup=InlineKeyboardMarkup(keyboard))
@@ -88,17 +100,36 @@ async def show_main_menu(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 async def start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     uid = update.effective_user.id
     ref = ctx.args[0] if ctx.args else "direct"
+    invited_by = None
+    
+    # بررسی اینکه آیا کاربر از طریق دعوت دوستان اومده یا نه
+    if ref.startswith("user_"):
+        try:
+            invited_by = int(ref.split("_")[1])
+        except:
+            pass
+            
     ctx.user_data['ref'] = ref
+    ctx.user_data['invited_by'] = invited_by
+    
     try:
         member = await ctx.bot.get_chat_member(chat_id=CHANNEL_ID, user_id=uid)
         if member.status in ['member', 'administrator', 'creator']:
             con = get_db()
             cur = con.cursor()
-            cur.execute("INSERT INTO joins (user_id, ref) VALUES (%s, %s) ON CONFLICT (user_id) DO NOTHING", (uid, ref))
+            # ذخیره کاربر به همراه کسی که دعوتش کرده
+            cur.execute("INSERT INTO joins (user_id, ref, invited_by) VALUES (%s, %s, %s) ON CONFLICT (user_id) DO NOTHING", (uid, ref, invited_by))
             cur.execute("DELETE FROM leaves WHERE user_id = %s", (uid,))
             con.commit()
             cur.close()
             con.close()
+            
+            # ارسال عکس خوش آمدگویی
+            try:
+                await update.message.reply_photo(photo=WELCOME_IMAGE_URL, caption="به ربات ما خوش آمدید! 👋")
+            except:
+                pass
+                
             await show_main_menu(update, ctx)
             return
     except Exception:
@@ -113,14 +144,17 @@ async def check_join(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         member = await ctx.bot.get_chat_member(chat_id=CHANNEL_ID, user_id=uid)
         if member.status in ['member', 'administrator', 'creator']:
             ref = ctx.user_data.get('ref', 'direct')
+            invited_by = ctx.user_data.get('invited_by', None)
+            
             con = get_db()
             cur = con.cursor()
-            cur.execute("INSERT INTO joins (user_id, ref) VALUES (%s, %s) ON CONFLICT (user_id) DO NOTHING", (uid, ref))
+            cur.execute("INSERT INTO joins (user_id, ref, invited_by) VALUES (%s, %s, %s) ON CONFLICT (user_id) DO NOTHING", (uid, ref, invited_by))
             cur.execute("DELETE FROM leaves WHERE user_id = %s", (uid,))
             con.commit()
             cur.close()
             con.close()
-            await query.edit_message_text(" عضویت شما تایید شد.")
+            
+            await query.edit_message_text("✅ عضویت شما تایید شد.")
             await show_main_menu(update, ctx)
         else:
             await query.answer("❌ببخشیدا ولی عضو کانال نیستی!", show_alert=True)
@@ -174,7 +208,86 @@ async def history(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         txt += f"{sign}{row['amount']:,} تومان | {row['description']}\n📅 {row['ts'].strftime('%Y-%m-%d %H:%M')}\n\n"
     await query.edit_message_text(txt[:4000], reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 بازگشت", callback_data="wallet_menu")]]), parse_mode="Markdown")
 
-# ---------- فیش و تایید ادمین ----------
+# ---------- دعوت دوستان ----------
+async def my_invites(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    uid = query.from_user.id
+    
+    con = get_db()
+    cur = con.cursor()
+    cur.execute("SELECT COUNT(*) FROM joins WHERE invited_by = %s", (uid,))
+    count = cur.fetchone()[0]
+    cur.close()
+    con.close()
+    
+    await query.edit_message_text(
+        f"🎁 **آمار دعوت‌های شما:**\n\nشما تاکنون **{count} نفر** را به ربات دعوت کرده‌اید.",
+        reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 بازگشت", callback_data="main_menu")]]),
+        parse_mode="Markdown"
+    )
+
+# ---------- پنل مدیریت ----------
+async def admin_panel(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    if query.from_user.id != ADMIN_ID: return
+    
+    keyboard = [
+        [InlineKeyboardButton("👥 آمار کل کاربران", callback_data="total_users")],
+        [InlineKeyboardButton("📊 آمار تبادل و لینک‌ها", callback_data="view_stats")],
+        [InlineKeyboardButton("📢 ارسال پیام همگانی", callback_data="broadcast_start")],
+        [InlineKeyboardButton("🔙 بازگشت", callback_data="main_menu")]
+    ]
+    await query.edit_message_text("👑 پنل مدیریت ادمین:", reply_markup=InlineKeyboardMarkup(keyboard))
+
+async def total_users_stats(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    if query.from_user.id != ADMIN_ID: return
+    
+    con = get_db()
+    cur = con.cursor()
+    cur.execute("SELECT COUNT(*) FROM joins")
+    total_users = cur.fetchone()[0]
+    cur.close()
+    con.close()
+    
+    await query.edit_message_text(f"👥 **تعداد کل کاربرانی که ربات را استارت زده‌اند:**\n\n**{total_users} نفر**", 
+                                  reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 بازگشت", callback_data="admin_panel")]]), 
+                                  parse_mode="Markdown")
+
+async def view_stats(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    if query.from_user.id != ADMIN_ID: return
+    
+    con = get_db()
+    cur = con.cursor()
+    cur.execute("SELECT ref, COUNT(*) FROM joins GROUP BY ref")
+    joins = cur.fetchall()
+    cur.execute("SELECT ref, COUNT(*) FROM leaves GROUP BY ref")
+    leaves = cur.fetchall()
+    cur.close()
+    con.close()
+    
+    txt = "📊 **آمار تبادل:**\n\n🟢 **کل عضویت‌ها (به تفکیک منبع):**\n"
+    for r, c in joins: txt += f"  - {r}: {c} نفر\n"
+    txt += "\n🔴 **کل خروجی‌ها:**\n"
+    for r, c in leaves: txt += f"  - {r}: {c} نفر\n"
+    
+    await query.edit_message_text(txt, reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 بازگشت", callback_data="admin_panel")]]), parse_mode="Markdown")
+
+async def broadcast_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    if query.from_user.id != ADMIN_ID: return
+    
+    BROADCAST_STATE[ADMIN_ID] = True
+    await query.edit_message_text("📢 **ارسال پیام همگانی**\n\nلطفاً متن یا عکسی که می‌خواهید برای همه کاربران ارسال شود را همینجا بفرستید.\n\n(برای لغو، دستور /cancel را بزنید.)", 
+                                  reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 لغو", callback_data="admin_panel")]]))
+
+# ---------- دریافت فیش و تایید ادمین ----------
 async def handle_receipt(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     if update.message.photo:
         uid = update.effective_user.id
@@ -210,6 +323,36 @@ async def handle_admin_action(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         user_id = int(data[1])
         await query.edit_message_caption(caption="😒 فیش رد شد متقلب.")
 
+# ---------- ارسال پیام همگانی ----------
+async def handle_broadcast_message(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    uid = update.effective_user.id
+    if uid != ADMIN_ID or not BROADCAST_STATE.get(ADMIN_ID): return
+    
+    msg = update.message
+    con = get_db()
+    cur = con.cursor()
+    cur.execute("SELECT user_id FROM joins")
+    users = cur.fetchall()
+    cur.close()
+    con.close()
+    
+    success = 0
+    fail = 0
+    status_msg = await msg.reply_text("⏳ در حال ارسال پیام به کاربران...")
+    
+    for (user_id,) in users:
+        try:
+            if msg.text:
+                await ctx.bot.send_message(chat_id=user_id, text=msg.text)
+            elif msg.photo:
+                await ctx.bot.send_photo(chat_id=user_id, photo=msg.photo[-1].file_id, caption=msg.caption)
+            success += 1
+        except Exception:
+            fail += 1
+            
+    BROADCAST_STATE[ADMIN_ID] = False
+    await status_msg.edit_text(f"✅ **ارسال همگانی پایان یافت.**\n\nموفق: {success} نفر\nناموفق (بلاک کرده‌اند): {fail} نفر")
+
 # ---------- سایر منوها و دکمه‌ها ----------
 async def shop_menu(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
@@ -220,11 +363,18 @@ async def shop_menu(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 async def button_handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
-    if query.data == "main_menu": await show_main_menu(update, ctx)
-    elif query.data == "shop": await shop_menu(update, ctx)
-    elif query.data == "wallet_menu": await wallet_menu(update, ctx)
-    elif query.data == "charge_wallet": await charge_wallet(update, ctx)
-    elif query.data == "history": await history(update, ctx)
+    data = query.data
+    
+    if data == "main_menu": await show_main_menu(update, ctx)
+    elif data == "shop": await shop_menu(update, ctx)
+    elif data == "wallet_menu": await wallet_menu(update, ctx)
+    elif data == "charge_wallet": await charge_wallet(update, ctx)
+    elif data == "history": await history(update, ctx)
+    elif data == "my_invites": await my_invites(update, ctx)
+    elif data == "admin_panel": await admin_panel(update, ctx)
+    elif data == "total_users": await total_users_stats(update, ctx)
+    elif data == "view_stats": await view_stats(update, ctx)
+    elif data == "broadcast_start": await broadcast_start(update, ctx)
 
 async def track_chats(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     result = update.chat_member
@@ -243,22 +393,6 @@ async def track_chats(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             try: await ctx.bot.send_message(chat_id=user_id, text=" میدونم دستت خورد لفت دادی، برگرد🌻🙂 ", reply_markup=get_join_keyboard())
             except: pass
 
-async def get_stats_command(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    if update.effective_user.id != ADMIN_ID: return
-    con = get_db()
-    cur = con.cursor()
-    cur.execute("SELECT ref, COUNT(*) FROM joins GROUP BY ref")
-    joins = cur.fetchall()
-    cur.execute("SELECT ref, COUNT(*) FROM leaves GROUP BY ref")
-    leaves = cur.fetchall()
-    cur.close()
-    con.close()
-    txt = "📊 **آمار کامل:**\n\n🟢 **کل عضویت‌ها:**\n"
-    for r, c in joins: txt += f"  - {r}: {c} نفر\n"
-    txt += "\n🔴 **کل خروجی‌ها:**\n"
-    for r, c in leaves: txt += f"  - {r}: {c} نفر\n"
-    await update.message.reply_text(txt, parse_mode="Markdown")
-
 # ---------- اجرای اصلی ----------
 def main():
     if not DB_URI: return
@@ -266,12 +400,16 @@ def main():
     threading.Thread(target=run_dummy_server, daemon=True).start()
     threading.Thread(target=keep_db_alive, daemon=True).start()
     app = Application.builder().token(TOKEN).build()
+    
     app.add_handler(CommandHandler("start", start))
-    app.add_handler(CommandHandler("stats", get_stats_command))
     app.add_handler(CallbackQueryHandler(check_join, pattern="check_join"))
     app.add_handler(CallbackQueryHandler(handle_admin_action, pattern="^(approve|reject)_"))
     app.add_handler(CallbackQueryHandler(button_handler))
-    app.add_handler(MessageHandler(filters.PHOTO, handle_receipt))
+    
+    # هندلرهای مربوط به فیش و ارسال همگانی
+    app.add_handler(MessageHandler(filters.PHOTO & ~filters.COMMAND, handle_receipt)) # فیش
+    app.add_handler(MessageHandler((filters.TEXT | filters.PHOTO) & ~filters.COMMAND & filters.User(ADMIN_ID), handle_broadcast_message)) # پیام همگانی
+    
     app.add_handler(ChatMemberHandler(track_chats, ChatMemberHandler.CHAT_MEMBER))
     print("ربات در حال اجراست...")
     app.run_polling(allowed_updates=Update.ALL_TYPES)
