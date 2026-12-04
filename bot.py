@@ -161,7 +161,7 @@ async def wallet_menu(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         [InlineKeyboardButton("📜 تاریخچه تراکنش‌ها", callback_data="history")],
         [InlineKeyboardButton("🔙 بازگشت", callback_data="main_menu")]
     ]
-    await query.edit_message_text(f"💳 **کیف پول شما**\n\n💰 موجودی فعلی: **{balance:,} تومان**", reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
+    await query.edit_message_text(f" \n موجودی: **{balance:,} تومان**", reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
 
 async def charge_wallet(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
@@ -216,16 +216,16 @@ async def shop_menu(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
     keyboard = [
-        [InlineKeyboardButton("۱ ماهه ۴۴,۰۰۰ تومان", callback_data="plan_1")],
-        [InlineKeyboardButton("۲ ماهه ۸۰,۰۰۰ تومان", callback_data="plan_2")],
-        [InlineKeyboardButton("۳ ماهه ۱۱۰,۰۰۰ تومان", callback_data="plan_3")],
-        [InlineKeyboardButton("۴ ماهه ۱۴۰,۰۰۰ تومان", callback_data="plan_4")],
-        [InlineKeyboardButton("۵ ماهه ۱۷۰,۰۰۰ تومان", callback_data="plan_5")],
-        [InlineKeyboardButton("۶ ماهه ۲۰۰,۰۰۰ تومان", callback_data="plan_6")],
-        [InlineKeyboardButton("۷ ماهه ۲۳۰,۰۰۰ تومان", callback_data="plan_7")],
+        [InlineKeyboardButton("۱ ماهه ۵ گیگ ۴۴,۰۰۰ تومان", callback_data="plan_1")],
+        [InlineKeyboardButton("۲ ماهه ۱۰ گیگ ۸۰,۰۰۰ تومان", callback_data="plan_2")],
+        [InlineKeyboardButton("۳ ماهه ۱۵ گیگ ۱۱۰,۰۰۰ تومان", callback_data="plan_3")],
+        [InlineKeyboardButton("۴ ماهه ۲۰ گیگ ۱۴۰,۰۰۰ تومان", callback_data="plan_4")],
+        [InlineKeyboardButton("۵ ماهه ۲۵ گیگ ۱۷۰,۰۰۰ تومان", callback_data="plan_5")],
+        [InlineKeyboardButton("۶ ماهه ۳۵ گیگ ۲۰۰,۰۰۰ تومان", callback_data="plan_6")],
+        [InlineKeyboardButton("۷ ماهه ۵۰ گیگ ۲۳۰,۰۰۰ تومان", callback_data="plan_7")],
         [InlineKeyboardButton("🔙 بازگشت", callback_data="main_menu")]
     ]
-    await query.edit_message_text("🛒 لطفاً پلن مورد نظر را انتخاب کنید:", reply_markup=InlineKeyboardMarkup(keyboard))
+    await query.edit_message_text("پلن مورد نظر را انتخاب کنید:", reply_markup=InlineKeyboardMarkup(keyboard))
 
 async def plan_selected(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
@@ -233,7 +233,7 @@ async def plan_selected(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     data = query.data
     
     prices = {"plan_1": 44000, "plan_2": 80000, "plan_3": 110000, "plan_4": 140000, "plan_5": 170000, "plan_6": 200000, "plan_7": 230000}
-    plan_names = {"plan_1": "۱ ماهه", "plan_2": "۲ ماهه", "plan_3": "۳ ماهه", "plan_4": "۴ ماهه", "plan_5": "۵ ماهه", "plan_6": "۶ ماهه", "plan_7": "۷ ماهه"}
+    plan_names = {"plan_1": "۱ ماهه ۵ گیگ", "plan_2": "۲ ماهه ۱۰ گیگ", "plan_3": "۳ ماهه ۱۵ گیگ", "plan_4": "۴ ماهه ۲۰ گیگ", "plan_5": "۵ ماهه ۲۵ گیگ", "plan_6": "۶ ماهه ۳۵ گیگ", "plan_7": "۷ ماهه ۵۰ گیگ"}
     
     amount = prices.get(data, 0)
     plan_name = plan_names.get(data, "")
@@ -242,8 +242,8 @@ async def plan_selected(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     ctx.user_data['selected_amount'] = amount
 
     keyboard = [
-        [InlineKeyboardButton("💳 پرداخت با کیف پول", callback_data=f"pay_wallet_{amount}_{plan_name}")],
-        [InlineKeyboardButton("🏦 پرداخت کارت به کارت", callback_data="pay_card")],
+        [InlineKeyboardButton("کیف پول", callback_data=f"pay_wallet_{amount}_{plan_name}")],
+        [InlineKeyboardButton("کارت به کارت", callback_data="pay_card")],
         [InlineKeyboardButton("🔙 بازگشت", callback_data="shop")]
     ]
     await query.edit_message_text(f"شما پلن **{plan_name}** با مبلغ {amount:,} تومان را انتخاب کردید.\nروش پرداخت را انتخاب کنید:", reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
@@ -373,8 +373,8 @@ async def handle_admin_action(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         
     elif data[0] == "reject":
         user_id = int(data[1])
-        await query.edit_message_caption(caption="😒 فیش رد شد.")
-        try: await ctx.bot.send_message(chat_id=user_id, text="❌ متاسفانه فیش پرداختی شما تایید نشد. لطفاً با پشتیبانی تماس بگیرید.")
+        await query.edit_message_caption(caption="فیش رد شد.")
+        try: await ctx.bot.send_message(chat_id=user_id, text="فیش رد شد، حیله‌گری نکن وقت مارم نگیر😒")
         except: pass
 
 # ---------- پنل ادمین ----------
@@ -385,7 +385,7 @@ async def admin_panel(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     keyboard = [
         [InlineKeyboardButton("📊 آمار کانال‌ها", callback_data="admin_stats")],
         [InlineKeyboardButton("👥 آمار کل کاربران", callback_data="admin_total_users")],
-        [InlineKeyboardButton("✉️ ارسال پیام همگانی", callback_data="admin_broadcast")],
+        [InlineKeyboardButton("ارسال پیام همگانی", callback_data="admin_broadcast")],
         [InlineKeyboardButton("🔙 بازگشت", callback_data="main_menu")]
     ]
     await query.edit_message_text("👑 **پنل مدیریت:**", reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
@@ -425,7 +425,7 @@ async def admin_broadcast_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     await query.answer()
     if query.from_user.id != ADMIN_ID: return
     ctx.user_data['broadcast_mode'] = True
-    await query.edit_message_text("✉️ لطفاً **متن پیام همگانی** خود را ارسال کنید. (این پیام برای همه اعضا ارسال می‌شود)", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 لغو", callback_data="admin_panel")]]))
+    await query.edit_message_text("این پیام برای همه اعضا ارسال می‌شود", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 لغو", callback_data="admin_panel")]]))
 
 async def handle_broadcast_text(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     if ctx.user_data.get('broadcast_mode') and update.effective_user.id == ADMIN_ID:
