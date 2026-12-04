@@ -63,22 +63,22 @@ def keep_db_alive():
 # ---------- کیبوردها ----------
 def get_join_keyboard():
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton("📢 عضویت در کانال", url=CHANNEL_LINK)],
-        [InlineKeyboardButton("✅ عضو شدم، تایید کن", callback_data="check_join")]
+        [InlineKeyboardButton("عضویت در کانال", url=CHANNEL_LINK)],
+        [InlineKeyboardButton("✅ عضو شدم، ", callback_data="check_join")]
     ])
 
 async def show_main_menu(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     bot_username = (await ctx.bot.get_me()).username
     ref_link = f"https://t.me/{bot_username}?start=user_{update.effective_user.id}"
     keyboard = [
-        [InlineKeyboardButton("🛒 فروشگاه کانفیگ", callback_data="shop")],
-        [InlineKeyboardButton("💳 کیف پول", callback_data="wallet_menu")],
+        [InlineKeyboardButton("خرید کانفیگ", callback_data="shop")],
+        [InlineKeyboardButton("کیف پول", callback_data="wallet_menu")],
         [InlineKeyboardButton("🎁 دعوت دوستان", url=f"https://t.me/share/url?url={ref_link}&text=به ربات ما بپیوندید!")],
-        [InlineKeyboardButton("📞 پشتیبانی", url="https://t.me/YourSupportID")]
+        [InlineKeyboardButton("پشتیبانی", url="https://t.me/YourSupportID")]
     ]
     if update.effective_user.id == ADMIN_ID:
-        keyboard.append([InlineKeyboardButton("👑 پنل مدیریت", callback_data="admin_panel")])
-    text = "به ربات ما خوش آمدید! از منوی زیر انتخاب کنید:"
+        keyboard.append([InlineKeyboardButton("پنل مدیریت", callback_data="admin_panel")])
+    text = "خوش اومدی! از منوی زیر انتخاب کنید:"
     if update.message:
         await update.message.reply_text(text, reply_markup=InlineKeyboardMarkup(keyboard))
     else:
@@ -103,7 +103,7 @@ async def start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             return
     except Exception:
         pass
-    await update.message.reply_text(f"سلام! 👋\nبرای استفاده از ربات، ابتدا باید در کانال ما عضو شوید.\nمنبع ورود: {ref}", reply_markup=get_join_keyboard())
+    await update.message.reply_text(f"! \n عضو شو و پولدارم کن.\nمنبع ورود: {ref}", reply_markup=get_join_keyboard())
 
 async def check_join(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
@@ -120,10 +120,10 @@ async def check_join(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             con.commit()
             cur.close()
             con.close()
-            await query.edit_message_text("✅ عضویت شما تایید شد! خوش آمدید.")
+            await query.edit_message_text" عضویت شما تایید شد.")
             await show_main_menu(update, ctx)
         else:
-            await query.answer("❌ شما هنوز در کانال عضو نشده‌اید!", show_alert=True)
+            await query.answer("❌ببخشیدا ولی کانال عضو نیستی!", show_alert=True)
     except Exception:
         await query.answer("خطا در بررسی. مطمئن شوید ربات ادمین است.", show_alert=True)
 
@@ -152,7 +152,7 @@ async def charge_wallet(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     await query.answer()
     text = (f"💳 **شارژ کیف پول**\n\nلطفاً مبلغ مورد نظر را به شماره کارت زیر واریز کنید:\n\n"
             f"👤 به نام: **{CARD_NAME}**\n💳 شماره کارت: `{CARD_NUMBER}`\n\n"
-            f"پس از واریز، **تصویر فیش پرداختی** خود را به همراه **مبلغ واریزی** (به صورت عدد انگلیسی) در همین چت ارسال کنید.\nمثال: عکس فیش + کپشن `200000`")
+            f"پس از واریز، **تصویر فیش پرداختی** خود را در همین چت ارسال کنید.\nمثال: عکس فیش + کپشن `200000`")
     await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 بازگشت", callback_data="wallet_menu")]]), parse_mode="Markdown")
 
 async def history(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
@@ -166,7 +166,7 @@ async def history(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     cur.close()
     con.close()
     if not rows:
-        await query.edit_message_text("📜 تاریخچه تراکنش‌های شما خالی است.", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 بازگشت", callback_data="wallet_menu")]]))
+        await query.edit_message_text("ما که تراکنشی ازت ندیدیم.", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 بازگشت", callback_data="wallet_menu")]]))
         return
     txt = "📜 **تمام تراکنش‌های شما:**\n\n"
     for row in rows:
@@ -180,7 +180,7 @@ async def handle_receipt(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         uid = update.effective_user.id
         caption = update.message.caption
         if not caption or not caption.isdigit():
-            await update.message.reply_text("⚠️ لطفاً **مبلغ واریزی** را همراه با عکس (عدد انگلیسی) ارسال کنید.", parse_mode="Markdown")
+            await update.message.reply_text("⚠️ لطفاً فیش پرداخت را ارسال کنید.", parse_mode="Markdown")
             return
         amount = int(caption)
         photo_id = update.message.photo[-1].file_id
@@ -208,14 +208,14 @@ async def handle_admin_action(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         except: pass
     elif data[0] == "reject":
         user_id = int(data[1])
-        await query.edit_message_caption(caption="❌ فیش رد شد.")
+        await query.edit_message_caption(caption="😒 فیش رد شد متقلب.")
 
 # ---------- سایر منوها و دکمه‌ها ----------
 async def shop_menu(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
-    keyboard = [[InlineKeyboardButton("خرید ۱ ماهه", callback_data="buy_1m")], [InlineKeyboardButton("🔙 بازگشت", callback_data="main_menu")]]
-    await query.edit_message_text("🛒 لطفاً پلن را انتخاب کنید:", reply_markup=InlineKeyboardMarkup(keyboard))
+    keyboard = [[InlineKeyboardButton(" ۱ ماهه ۴۴,۰۰۰", callback_data="buy_1m")], [InlineKeyboardButton("🔙 بازگشت", callback_data="main_menu")]]
+    await query.edit_message_text(" پلن را انتخاب کنید:", reply_markup=InlineKeyboardMarkup(keyboard))
 
 async def button_handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
@@ -240,7 +240,7 @@ async def track_chats(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             con.commit()
             cur.close()
             con.close()
-            try: await ctx.bot.send_message(chat_id=user_id, text="⚠️ شما از کانال خارج شدید!", reply_markup=get_join_keyboard())
+            try: await ctx.bot.send_message(chat_id=user_id, text="😢 چرا از کانال خارج شدی؟ بودی حالا ", reply_markup=get_join_keyboard())
             except: pass
 
 async def get_stats_command(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
