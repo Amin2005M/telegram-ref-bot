@@ -4,7 +4,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from datetime import datetime, timedelta
 import psycopg2
 from psycopg2.extras import DictCursor
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, LinkPreviewOptions
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, ContextTypes, CallbackQueryHandler, ChatMemberHandler, MessageHandler, filters
 
 TOKEN = os.environ.get("BOT_TOKEN")
@@ -16,9 +16,7 @@ CHANNEL_LINK = "https://t.me/configconconi"
 CARD_NUMBER = "5859834675074416"
 CARD_NAME = "محمدامین مداح"
 
-WELCOME_IMAGE_URL = "https://i.postimg.cc/nhk6rWH6/file-000000006eb881f49a25ef54c7f9ccde.png"
-
-# ---------- وب‌سرور ----------
+# ---------- وب‌سرور (برای Render) ----------
 def run_dummy_server():
     port = int(os.environ.get("PORT", 8080))
     class Handler(BaseHTTPRequestHandler):
@@ -29,19 +27,26 @@ def run_dummy_server():
     server = HTTPServer(('0.0.0.0', port), Handler)
     server.serve_forever()
 
-# ---------- دیتابیس ----------
+# ---------- دیتابیس Supabase ----------
 def get_db():
     return psycopg2.connect(DB_URI, sslmode='require')
 
 def init_db():
     con = get_db()
     cur = con.cursor()
-    cur.execute("""CREATE TABLE IF NOT EXISTS joins(user_id BIGINT PRIMARY KEY, ref TEXT, ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
-    cur.execute("""CREATE TABLE IF NOT EXISTS leaves(user_id BIGINT PRIMARY KEY, ref TEXT, ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
-    cur.execute("""CREATE TABLE IF NOT EXISTS wallets(user_id BIGINT PRIMARY KEY, balance INTEGER DEFAULT 0)""")
-    cur.execute("""CREATE TABLE IF NOT EXISTS transactions(id SERIAL PRIMARY KEY, user_id BIGINT, amount INTEGER, type TEXT, description TEXT, ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
-    cur.execute("""CREATE TABLE IF NOT EXISTS invites(inviter_id BIGINT, invited_id BIGINT PRIMARY KEY)""")
-    cur.execute("""CREATE TABLE IF NOT EXISTS orders(id SERIAL PRIMARY KEY, user_id BIGINT, plan_name TEXT, amount INTEGER, status TEXT, ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
+    cur.execute("""CREATE TABLE IF NOT EXISTS joins(
+        user_id BIGINT PRIMARY KEY, ref TEXT, ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
+    cur.execute("""CREATE TABLE IF NOT EXISTS leaves(
+        user_id BIGINT PRIMARY KEY, ref TEXT, ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
+    cur.execute("""CREATE TABLE IF NOT EXISTS wallets(
+        user_id BIGINT PRIMARY KEY, balance INTEGER DEFAULT 0)""")
+    cur.execute("""CREATE TABLE IF NOT EXISTS transactions(
+        id SERIAL PRIMARY KEY, user_id BIGINT, amount INTEGER, type TEXT, description TEXT, ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
+    cur.execute("""CREATE TABLE IF NOT EXISTS invites(
+        inviter_id BIGINT, invited_id BIGINT PRIMARY KEY)""")
+    # جدول جدید برای ثبت سفارشات کارت به کارت
+    cur.execute("""CREATE TABLE IF NOT EXISTS orders(
+        id SERIAL PRIMARY KEY, user_id BIGINT, plan_name TEXT, amount INTEGER, status TEXT, ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
     con.commit()
     cur.close()
     con.close()
@@ -59,26 +64,7 @@ def keep_db_alive():
             print(f"DB Ping error: {e}")
         threading.Event().wait(4 * 24 * 60 * 60)
 
-# ---------- تنظیمات ظاهری ----------
-async def set_bot_appearance(bot):
-    try:
-        desc_text = (
-            "این ربات چه می‌کند؟\n\n"
-            "به ربات رسمی ما خوش آمدید! 🩸\n"
-            "اینجا شروع یک خرید سریع، آسان و مطمئنه. ⚡\n\n"
-            "🌐 سرویس موردنظرت رو انتخاب کن\n"
-            "💳 پرداخت آسان با تأیید خودکار\n"
-            "🚀 دریافت سریع سرویس پس از خرید\n\n"
-            "برای شروع، روی دکمه «Start» بزنید."
-        )
-        await bot.set_my_description(
-            description=desc_text,
-            link_preview_options=LinkPreviewOptions(url=WELCOME_IMAGE_URL, prefer_large_media=True, show_above_text=True)
-        )
-    except Exception as e:
-        print(f"Error setting bot appearance: {e}")
-
-# ---------- منوها ----------
+# ---------- کیبوردها ----------
 def get_join_keyboard():
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("عضویت در کانال", url=CHANNEL_LINK)],
@@ -131,7 +117,8 @@ async def start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             con.close()
             await show_main_menu(update, ctx)
             return
-    except Exception: pass
+    except Exception:
+        pass
     await update.message.reply_text(f" \n عضو شو و پولدارم کن.\nمنبع ورود: {ref}", reply_markup=get_join_keyboard())
 
 async def check_join(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
@@ -156,7 +143,7 @@ async def check_join(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     except Exception:
         await query.answer("خطا در بررسی. مطمئن شوید ربات ادمین است.", show_alert=True)
 
-# ---------- کیف پول ----------
+# ---------- کیف پول و تراکنش‌ها ----------
 async def wallet_menu(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
@@ -179,7 +166,9 @@ async def wallet_menu(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 async def charge_wallet(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
-    text = f"💳 **شارژ کیف پول**\n\nلطفاً مبلغ مورد نظر را به شماره کارت زیر واریز کنید:\n\n👤 به نام: **{CARD_NAME}**\n💳 شماره کارت: `{CARD_NUMBER}`\n\nپس از واریز، **تصویر فیش پرداختی** خود را در همین چت ارسال کنید"
+    text = (f"💳 **شارژ کیف پول**\n\nلطفاً مبلغ مورد نظر را به شماره کارت زیر واریز کنید:\n\n"
+            f"👤 به نام: **{CARD_NAME}**\n💳 شماره کارت: `{CARD_NUMBER}`\n\n"
+            f"پس از واریز، **تصویر فیش پرداختی** خود را در همین چت ارسال کنید")
     await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 بازگشت", callback_data="wallet_menu")]]), parse_mode="Markdown")
 
 async def history(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
@@ -201,7 +190,7 @@ async def history(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         txt += f"{sign}{row['amount']:,} تومان | {row['description']}\n📅 {row['ts'].strftime('%Y-%m-%d %H:%M')}\n\n"
     await query.edit_message_text(txt[:4000], reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 بازگشت", callback_data="wallet_menu")]]), parse_mode="Markdown")
 
-# ---------- دعوت ----------
+# ---------- دعوت دوستان ----------
 async def invite_menu(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
@@ -214,14 +203,15 @@ async def invite_menu(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     count = cur.fetchone()[0]
     cur.close()
     con.close()
-    text = f"🎁 **دعوت از دوستان**\n\nبا ارسال لینک زیر به دوستانتان، آن‌ها را به ربات دعوت کنید:\n`{ref_link}`\n\n👥 **تعداد افرادی که دعوت کرده‌اید:**\n**{count} نفر**"
+    text = (f"🎁 **دعوت از دوستان**\n\nبا ارسال لینک زیر به دوستانتان، آن‌ها را به ربات دعوت کنید:\n`{ref_link}`\n\n"
+            f"👥 **تعداد افرادی که دعوت کرده‌اید:**\n**{count} نفر**")
     keyboard = [
         [InlineKeyboardButton("🔗 اشتراک‌گذاری لینک", url=f"https://t.me/share/url?url={ref_link}&text=به ربات ما بپیوندید!")],
         [InlineKeyboardButton("🔙 بازگشت", callback_data="main_menu")]
     ]
     await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
 
-# ---------- فروشگاه ----------
+# ---------- فروشگاه (پلن‌ها و پرداخت) ----------
 async def shop_menu(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
@@ -241,12 +231,16 @@ async def plan_selected(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
     data = query.data
+    
     prices = {"plan_1": 44000, "plan_2": 80000, "plan_3": 110000, "plan_4": 140000, "plan_5": 170000, "plan_6": 200000, "plan_7": 230000}
     plan_names = {"plan_1": "۱ ماهه", "plan_2": "۲ ماهه", "plan_3": "۳ ماهه", "plan_4": "۴ ماهه", "plan_5": "۵ ماهه", "plan_6": "۶ ماهه", "plan_7": "۷ ماهه"}
+    
     amount = prices.get(data, 0)
     plan_name = plan_names.get(data, "")
+    
     ctx.user_data['selected_plan'] = plan_name
     ctx.user_data['selected_amount'] = amount
+
     keyboard = [
         [InlineKeyboardButton("💳 پرداخت با کیف پول", callback_data=f"pay_wallet_{amount}_{plan_name}")],
         [InlineKeyboardButton("🏦 پرداخت کارت به کارت", callback_data="pay_card")],
@@ -257,15 +251,19 @@ async def plan_selected(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 async def pay_with_wallet(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
+    
+    # pay_wallet_44000_۱ ماهه
     parts = query.data.split("_")
     amount = int(parts[2])
     plan_name = parts[3]
     uid = query.from_user.id
+    
     con = get_db()
     cur = con.cursor()
     cur.execute("SELECT balance FROM wallets WHERE user_id = %s", (uid,))
     res = cur.fetchone()
     balance = res[0] if res else 0
+    
     if balance >= amount:
         cur.execute("UPDATE wallets SET balance = balance - %s WHERE user_id = %s", (amount, uid))
         cur.execute("INSERT INTO transactions (user_id, amount, type, description) VALUES (%s, %s, 'withdraw', %s)", (uid, amount, f'خرید کانفیگ {plan_name}'))
@@ -279,27 +277,47 @@ async def pay_with_wallet(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 async def pay_card(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
+    
     plan_name = ctx.user_data.get('selected_plan', 'نامشخص')
     amount = ctx.user_data.get('selected_amount', 0)
-    text = f"🏦 **پرداخت کارت به کارت برای پلن {plan_name}**\n\nلطفاً مبلغ **{amount:,} تومان** را به شماره کارت زیر واریز کنید:\n\n👤 به نام: **{CARD_NAME}**\n💳 شماره کارت: `{CARD_NUMBER}`\n\nپس از واریز، **تصویر فیش پرداختی** خود را در همین چت ارسال کنید."
+    
+    text = (f"🏦 **پرداخت کارت به کارت برای پلن {plan_name}**\n\n"
+            f"لطفاً مبلغ **{amount:,} تومان** را به شماره کارت زیر واریز کنید:\n\n"
+            f"👤 به نام: **{CARD_NAME}**\n💳 شماره کارت: `{CARD_NUMBER}`\n\n"
+            f"پس از واریز، **تصویر فیش پرداختی** خود را در همین چت ارسال کنید.")
+    
     await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 بازگشت", callback_data="shop")]]), parse_mode="Markdown")
 
-# ---------- فیش‌ها و تایید ----------
+# ---------- دریافت فیش (ارسال به ادمین) ----------
 async def handle_receipt(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     if update.message.photo:
         uid = update.effective_user.id
         photo_id = update.message.photo[-1].file_id
+        
+        # بررسی اینکه آیا کاربر در حال خرید پلن است یا شارژ کیف پول
         plan_name = ctx.user_data.get('selected_plan')
         amount = ctx.user_data.get('selected_amount')
         
         if plan_name and amount:
-            admin_text = f"💰 **فیش خرید پلن جدید**\n\n👤 کاربر: {update.effective_user.first_name}\n🆔 `{uid}`\n📦 پلن درخواستی: **{plan_name}**\n💵 مبلغ: **{amount:,} تومان**"
-            keyboard = [[InlineKeyboardButton("✅ تایید و ارسال کانفیگ", callback_data=f"approve_order_{uid}_{amount}_{plan_name}")], [InlineKeyboardButton("❌ رد کردن", callback_data=f"reject_{uid}")]]
+            # خرید پلن با کارت به کارت
+            admin_text = (f"💰 **فیش خرید پلن جدید**\n\n"
+                          f"👤 کاربر: {update.effective_user.first_name}\n"
+                          f"🆔 `{uid}`\n"
+                          f"📦 پلن درخواستی: **{plan_name}**\n"
+                          f"💵 مبلغ: **{amount:,} تومان**")
+            keyboard = [
+                [InlineKeyboardButton("✅ تایید و ارسال کانفیگ", callback_data=f"approve_order_{uid}_{amount}_{plan_name}")],
+                [InlineKeyboardButton("❌ رد کردن", callback_data=f"reject_{uid}")]
+            ]
             await ctx.bot.send_photo(chat_id=ADMIN_ID, photo=photo_id, caption=admin_text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
             await update.message.reply_text("✅ فیش شما برای بررسی ارسال شد. پس از تایید، کانفیگ برای شما ارسال می‌شود.")
+            
+            # پاک کردن حافظه موقت
             ctx.user_data['selected_plan'] = None
             ctx.user_data['selected_amount'] = None
+            
         else:
+            # شارژ کیف پول
             caption = update.message.caption
             if not caption or not caption.isdigit():
                 await update.message.reply_text("⚠️ لطفاً فیش پرداخت را با مبلغ (عدد انگلیسی) به عنوان کپشن ارسال کنید.", parse_mode="Markdown")
@@ -310,6 +328,7 @@ async def handle_receipt(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             await ctx.bot.send_photo(chat_id=ADMIN_ID, photo=photo_id, caption=admin_text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
             await update.message.reply_text("✅ فیش شما برای بررسی ارسال شد.")
 
+# ---------- تایید/رد ادمین ----------
 async def handle_admin_action(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
@@ -317,6 +336,7 @@ async def handle_admin_action(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     data = query.data.split("_")
     
     if data[0] == "approve" and data[1] == "wallet":
+        # تایید شارژ کیف پول
         user_id, amount = int(data[2]), int(data[3])
         con = get_db()
         cur = con.cursor()
@@ -330,17 +350,25 @@ async def handle_admin_action(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         except: pass
         
     elif data[0] == "approve" and data[1] == "order":
+        # تایید خرید پلن
         user_id = int(data[2])
         amount = int(data[3])
         plan_name = data[4]
+        
         con = get_db()
         cur = con.cursor()
         cur.execute("INSERT INTO orders (user_id, plan_name, amount, status) VALUES (%s, %s, %s, 'approved')", (user_id, plan_name, amount))
         con.commit()
         cur.close()
         con.close()
+        
         await query.edit_message_caption(caption=f"✅ سفارش تایید شد. (کاربر: {user_id} | پلن: {plan_name})")
-        try: await ctx.bot.send_message(chat_id=user_id, text=f"✅ **پرداخت شما تایید شد!**\n\nپلن: **{plan_name}**\nمبلغ: {amount:,} تومان\n\nکانفیگ شما در اسرع وقت توسط پشتیبانی برای شما ارسال می‌شود.", parse_mode="Markdown")
+        try: 
+            await ctx.bot.send_message(
+                chat_id=user_id, 
+                text=f"✅ **پرداخت شما تایید شد!**\n\nپلن: **{plan_name}**\nمبلغ: {amount:,} تومان\n\nکانفیگ شما در اسرع وقت توسط پشتیبانی برای شما ارسال می‌شود.", 
+                parse_mode="Markdown"
+            )
         except: pass
         
     elif data[0] == "reject":
@@ -349,7 +377,7 @@ async def handle_admin_action(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         try: await ctx.bot.send_message(chat_id=user_id, text="❌ متاسفانه فیش پرداختی شما تایید نشد. لطفاً با پشتیبانی تماس بگیرید.")
         except: pass
 
-# ---------- پنل ادمین (اصلاح شده) ----------
+# ---------- پنل ادمین ----------
 async def admin_panel(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
@@ -374,15 +402,10 @@ async def admin_stats(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     leaves = cur.fetchall()
     cur.close()
     con.close()
-    
     txt = "📊 **آمار تبادل کانال‌ها:**\n\n🟢 **کل عضویت‌ها:**\n"
-    for j in joins:
-        txt += f"  - {j[0]}: {j[1]} نفر\n"
-    
+    for r, c in joins: txt += f"  - {r}: {c} نفر\n"
     txt += "\n🔴 **کل خروجی‌ها:**\n"
-    for l in leaves:
-        txt += f"  - {l[0]}: {l[1]} نفر\n"
-        
+    for r, c in leaves: txt += f"  - {r}: {c} نفر\n"
     await query.edit_message_text(txt[:4000], reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 بازگشت", callback_data="admin_panel")]]), parse_mode="Markdown")
 
 async def admin_total_users(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
@@ -402,7 +425,7 @@ async def admin_broadcast_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     await query.answer()
     if query.from_user.id != ADMIN_ID: return
     ctx.user_data['broadcast_mode'] = True
-    await query.edit_message_text("✉️ لطفاً **متن پیام همگانی** خود را ارسال کنید.", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 لغو", callback_data="admin_panel")]]))
+    await query.edit_message_text("✉️ لطفاً **متن پیام همگانی** خود را ارسال کنید. (این پیام برای همه اعضا ارسال می‌شود)", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 لغو", callback_data="admin_panel")]]))
 
 async def handle_broadcast_text(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     if ctx.user_data.get('broadcast_mode') and update.effective_user.id == ADMIN_ID:
@@ -414,16 +437,14 @@ async def handle_broadcast_text(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         users = cur.fetchall()
         cur.close()
         con.close()
-        
         success = 0
         await update.message.reply_text(f"⏳ در حال ارسال پیام به {len(users)} کاربر...")
-        for user_row in users:
+        for (user_id,) in users:
             try:
-                await ctx.bot.send_message(chat_id=user_row[0], text=text)
+                await ctx.bot.send_message(chat_id=user_id, text=text)
                 success += 1
-            except: 
-                pass
-        await update.message.reply_text(f"✅ پیام همگانی برای {success} کاربر ارسال شد.")
+            except: pass
+        await update.message.reply_text(f"✅ پیام همگانی برای {success} کاربر با موفقیت ارسال شد.")
 
 # ---------- هندلر دکمه‌ها ----------
 async def button_handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
@@ -468,7 +489,7 @@ def main():
     init_db()
     threading.Thread(target=run_dummy_server, daemon=True).start()
     threading.Thread(target=keep_db_alive, daemon=True).start()
-    app = Application.builder().token(TOKEN).post_init(set_bot_appearance).build()
+    app = Application.builder().token(TOKEN).build()
     
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CallbackQueryHandler(check_join, pattern="check_join"))
