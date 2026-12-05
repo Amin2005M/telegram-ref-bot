@@ -16,7 +16,7 @@ CHANNEL_LINK = "https://t.me/configconconi"
 CARD_NUMBER = "5859834675074416"
 CARD_NAME = "محمدامین مداح"
 
-WELCOME_IMAGE_URL = "https://github.com/Amin2005M/telegram-ref-bot/blob/main/file_000000006eb881f49a25ef54c7f9ccde.png"
+WELCOME_IMAGE_URL = "https://i.postimg.cc/nhk6rWH6/file-000000006eb881f49a25ef54c7f9ccde.png"
 
 # ---------- وب‌سرور ----------
 def run_dummy_server():
