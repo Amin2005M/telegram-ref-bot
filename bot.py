@@ -16,7 +16,7 @@ CHANNEL_LINK = "https://t.me/configconconi"
 CARD_NUMBER = "5859834675074416"
 CARD_NAME = "محمدامین مداح"
 
-# --- آدرس عکس گربه (بنر) ---
+# --- لینک عکس (بنر) ---
 WELCOME_IMAGE_URL = "https://raw.githubusercontent.com/Amin2005M/telegram-ref-bot/main/file_000000006eb881f49a25ef54c7f9ccde.png"
 
 # ---------- وب‌سرور (برای Render) ----------
@@ -69,7 +69,6 @@ def keep_db_alive():
 # ---------- تنظیمات ظاهری ربات (بنر و توضیحات) ----------
 async def set_bot_appearance(bot):
     try:
-        # متنی که کنار عکس نمایش داده میشه
         desc_text = (
             "این ربات چه می‌کند؟\n\n"
             "به ربات رسمی ما خوش آمدید! 🩸\n"
@@ -79,8 +78,6 @@ async def set_bot_appearance(bot):
             "🚀 دریافت سریع سرویس پس از خرید\n\n"
             "برای شروع، روی دکمه «Start» بزنید."
         )
-        
-        # تنظیم متن با عکس بنر (استفاده از LinkPreviewOptions)
         await bot.set_my_description(
             description=desc_text,
             link_preview_options=LinkPreviewOptions(
@@ -89,7 +86,7 @@ async def set_bot_appearance(bot):
                 show_above_text=True
             )
         )
-        print("✅ Bot appearance (Description & Banner) updated.")
+        print("✅ Bot appearance updated.")
     except Exception as e:
         print(f"Error setting bot appearance: {e}")
 
@@ -416,4 +413,6 @@ async def admin_stats(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     cur.close()
     con.close()
     txt = "📊 **آمار تبادل کانال‌ها:**\n\n🟢 **کل عضویت‌ها:**\n"
-    for r,
+    for r, c in joins: txt += f"  - {r}: {c} نفر\n"
+    txt += "\n🔴 **کل خروجی‌ها:**\n"
+    for r, c in leaves: txt += f"  - {r}: {c} نفر\
