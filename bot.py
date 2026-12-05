@@ -16,7 +16,7 @@ CHANNEL_LINK = "https://t.me/configconconi"
 CARD_NUMBER = "5859834675074416"
 CARD_NAME = "محمدامین مداح"
 
-WELCOME_IMAGE_URL = "https://i.postimg.cc/25ZPzSKq/Banner.png"
+WELCOME_IMAGE_URL = "AgACAgQAAxkBAAE1RbhrFDik_8u0xpWYBJ7ZTN024hHCZwAC4hBrG5UvoVAubjeaWb6rVAEAAwIAA3MAAzOE"
 
 # ---------- وب‌سرور ----------
 def run_dummy_server():
